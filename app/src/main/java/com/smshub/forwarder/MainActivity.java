@@ -17,8 +17,11 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
+import com.google.zxing.integration.android.IntentIntegrator;
+import com.google.zxing.integration.android.IntentResult;
 
 public class MainActivity extends Activity {
+    private boolean pairingInProgress;
     private TextView headerStatusBadge;
     private TextView serverUrlView;
     private TextView deviceTokenView;
@@ -125,7 +128,8 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) {
             fab.setElevation(dp(8));
         }
-        fab.setOnClickListener(v -> showConfigDialog());
+        fab.setContentDescription("ফরোয়ার্ডার যুক্ত করুন");
+        fab.setOnClickListener(v -> showAddOptions());
 
         root.addView(fab);
 
@@ -176,7 +180,7 @@ public class MainActivity extends Activity {
         ((LinearLayout) emptyStateBox).addView(emptyMsg);
 
         TextView emptySub = new TextView(this);
-        emptySub.setText("নিচের নীল রঙের গোল (+) বাটনে ক্লিক করে আপনার সার্ভার URL ও ডিভাইস টোকেন যুক্ত করুন।");
+        emptySub.setText("নিচের নীল (+) বাটনে ক্লিক করে প্যানেলের QR কোড স্ক্যান করুন, অথবা হাতে তথ্য বসান।");
         emptySub.setTextSize(13);
         emptySub.setTextColor(Color.parseColor("#64748B"));
         emptySub.setPadding(0, dp(4), 0, dp(12));
@@ -186,7 +190,7 @@ public class MainActivity extends Activity {
         addNowBtn.setText("➕ ফরোয়ার্ডার যুক্ত করুন");
         addNowBtn.setTextColor(Color.WHITE);
         addNowBtn.setBackground(pillDrawable("#2563EB", dp(10)));
-        addNowBtn.setOnClickListener(v -> showConfigDialog());
+        addNowBtn.setOnClickListener(v -> showAddOptions());
         ((LinearLayout) emptyStateBox).addView(addNowBtn);
 
         card.addView(emptyStateBox);
@@ -293,7 +297,89 @@ public class MainActivity extends Activity {
         return card;
     }
 
+    private void showAddOptions() {
+        new AlertDialog.Builder(this)
+            .setTitle("ফরোয়ার্ডার যুক্ত করুন")
+            .setItems(new String[]{"📷 QR কোড স্ক্যান করুন", "✍️ হাতে URL ও টোকেন বসান"}, (dialog, which) -> {
+                if (which == 0) startQrScan(); else showConfigDialog();
+            })
+            .setNegativeButton("বাতিল", null).show();
+    }
+
+    private void startQrScan() {
+        if (pairingInProgress) return;
+        IntentIntegrator scanner = new IntentIntegrator(this);
+        scanner.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
+        scanner.setPrompt("প্যানেলের ডিভাইস QR কোড স্ক্যান করুন");
+        scanner.setBeepEnabled(false);
+        scanner.setBarcodeImageEnabled(false);
+        scanner.setOrientationLocked(false);
+        try {
+            scanner.initiateScan();
+        } catch (Exception e) {
+            Toast.makeText(this, "ক্যামেরা চালু করা যায়নি। অনুমতি দিন অথবা হাতে তথ্য বসান।", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
+        if (result == null) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        if (result.getContents() == null) {
+            Toast.makeText(this, "স্ক্যান বাতিল হয়েছে অথবা ক্যামেরার অনুমতি নেই।", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            PairingConfig config = PairingConfig.parse(result.getContents());
+            // Always show the destination before sending a private device token.
+            new AlertDialog.Builder(this)
+                .setTitle("এই প্যানেলে যুক্ত করবেন?")
+                .setMessage(config.url + "\n\nসংযোগ পরীক্ষা সফল হলেই তথ্য সংরক্ষণ হবে।")
+                .setPositiveButton("সংযোগ করুন", (dialog, which) -> connectScanned(config))
+                .setNegativeButton("বাতিল", null).show();
+        } catch (Exception e) {
+            new AlertDialog.Builder(this).setTitle("QR কোড গ্রহণ করা যায়নি")
+                .setMessage("SMS Hub-এর সঠিক QR কোড ব্যবহার করুন। HTTPS প্যানেল URL ও ডিভাইস টোকেন থাকতে হবে।")
+                .setPositiveButton("ঠিক আছে", null).show();
+        }
+    }
+
+    private void connectScanned(PairingConfig config) {
+        if (pairingInProgress) return;
+        pairingInProgress = true;
+        headerStatusBadge.setText("Checking");
+        headerStatusBadge.setBackground(pillDrawable("#F59E0B", 50));
+        new Thread(() -> {
+            StringBuilder response = new StringBuilder();
+            int code = Api.postTo(config.url, config.token, "ping.php", "{}", response);
+            final boolean connected = PairingConfig.acceptsResponse(code, response.toString());
+            runOnUiThread(() -> {
+                pairingInProgress = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (connected) {
+                    Api.prefs(this).edit().putString("url", config.url).putString("token", config.token)
+                        .putString("conn", "🟢 Connected! সার্ভারের সাথে সফলভাবে যুক্ত আছে।").apply();
+                    PingWorker.schedule(this);
+                    Toast.makeText(this, "QR স্ক্যান করে সংযোগ সফল হয়েছে!", Toast.LENGTH_LONG).show();
+                } else {
+                    new AlertDialog.Builder(this).setTitle("সংযোগ হয়নি")
+                        .setMessage(code == 401 ? "ডিভাইস টোকেনটি গ্রহণ করা হয়নি। প্যানেলে নতুন QR দেখুন।"
+                            : "ইন্টারনেট, প্যানেলের ঠিকানা এবং ডিভাইস পরীক্ষা করে আবার স্ক্যান করুন। আগের সংযোগ বদলানো হয়নি।")
+                        .setPositiveButton("ঠিক আছে", null).show();
+                }
+                refreshUI();
+            });
+        }).start();
+    }
+
     private void showConfigDialog() {
+        if (pairingInProgress) {
+            Toast.makeText(this, "সংযোগ পরীক্ষা শেষ হওয়া পর্যন্ত অপেক্ষা করুন।", Toast.LENGTH_SHORT).show();
+            return;
+        }
         AlertDialog.Builder b = new AlertDialog.Builder(this);
         b.setTitle("প্যানেল ফরোয়ার্ডার কনফিগারেশন");
 

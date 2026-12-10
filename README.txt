@@ -1,21 +1,39 @@
-SMS Hub Forwarder - নিজের Android অ্যাপ (GitHub দিয়ে APK)
+SMS Hub Android — v4 QR Pairing (version 1.3)
 
-১) github.com এ ফ্রি অ্যাকাউন্ট খুলুন / লগইন করুন।
-২) ডানে উপরে + > New repository > নাম দিন (যেমন sms-hub-app) > Create repository.
-৩) "uploading an existing file" লিংকে ক্লিক করুন।
-৪) এই zip কম্পিউটারে extract করুন। ভেতরের সব ফাইল ও ফোল্ডার (app, .github, build.gradle, settings.gradle, gradle.properties) একসাথে টেনে আপলোড বক্সে ছাড়ুন > Commit changes.
-   খেয়াল: .github ফোল্ডার লুকানো থাকতে পারে। Windows এ View > Hidden items চালু করুন। এটা না গেলে APK বানবে না।
-   বিকল্প: Add file > Create new file > নাম লিখুন .github/workflows/build.yml > এই zip এর build.yml এর লেখা পেস্ট করে Commit.
-৫) উপরে Actions ট্যাব > বামে "Build APK" > Run workflow > Run workflow.
-৬) ৩-৫ মিনিট পর সবুজ টিক ✅ হলে রানটিতে ক্লিক করুন > নিচে Artifacts এ "SMS-Hub-APK" ডাউনলোড করুন (zip) > ভেতরে app-debug.apk.
-৭) APK ফোনে নিয়ে ইনস্টল করুন ("Unknown apps" অনুমতি চাইলে দিন; Play Protect সতর্ক করলে "Install anyway").
+এটি অ্যান্ড্রয়েড অ্যাপের সোর্স; প্রস্তুত APK নয়। প্যানেল এই প্যাকেজে পরিবর্তন করা হয়নি।
+আগের UI, SMS ফিল্টার এবং অফলাইন WorkManager queue রাখা হয়েছে।
 
-ফোনে সেটআপ:
-- অ্যাপ খুলে SMS permission Allow দিন।
-- Panel URL: আপনার প্যানেলের ডোমেইন (যেমন https://sms.yourdomain.com)
-- Device Token: প্যানেলের Mobile Connect পেজে ডিভাইস বানিয়ে টোকেন কপি করুন।
-- Save & Connect চাপুন -> "Connected" দেখালে কাজ শেষ।
-- "Battery Optimization বন্ধ করুন" চেপে Allow দিন। Xiaomi/Oppo/Vivo/Realme ফোনে Settings > Apps > SMS Hub > Autostart চালু ও Battery > No restrictions দিন।
+আগের GitHub প্রজেক্ট আপডেট:
+১. ZIP extract করুন। আগের রিপোজিটরির একই জায়গায় নিচের ৫টি ফাইল বসান:
+   app/build.gradle
+   app/src/main/AndroidManifest.xml
+   app/src/main/java/com/smshub/forwarder/MainActivity.java
+   app/src/main/java/com/smshub/forwarder/Api.java
+   app/src/main/java/com/smshub/forwarder/PairingConfig.java (নতুন ফাইল)
+২. একই কমিটে সব পরিবর্তন রাখুন। tests ফোল্ডার চাইলে যুক্ত করুন।
+৩. Actions > Build APK > সফল run > Artifacts > SMS-Hub-APK ডাউনলোড করুন।
+৪. ZIP-এর ভেতরের app-debug.apk ফোনে ইনস্টল/আপডেট করুন।
+   নতুন করে সম্পূর্ণ অ্যাপ বানানো বা SMS Hub প্যানেল ইনস্টল করা লাগবে না।
+   স্বাক্ষর না মিললে পুরোনো অ্যাপ আনইনস্টল করার আগে সংযোগ তথ্য এবং pending SMS পরীক্ষা করুন।
 
-কাজ: SMS আসলেই অ্যাপ বন্ধ থাকলেও প্যানেলে যায়। নেট না থাকলে জমা রাখে, নেট এলে পাঠায়। ফোন রিস্টার্টেও চলে।
-নাম/প্যাকেজ বদলাতে: app/src/main/res/values/strings.xml এ app_name।
+ফোনে ব্যবহার:
+- নীল (+) বা ফরোয়ার্ডার যুক্ত করুন > QR কোড স্ক্যান করুন।
+- ক্যামেরার অনুমতি দিন, প্যানেলের QR স্ক্যান করুন।
+- স্ক্রিনে দেখানো প্যানেলের ঠিকানা নিজের ঠিকানা কি না দেখুন > সংযোগ করুন।
+- HTTPS ঠিকানা, সঠিক টোকেন এবং ping.php-এর success:true পেলেই তথ্য সংরক্ষণ হবে।
+- ব্যর্থ বা বাতিল স্ক্যান আগের সংযোগ মুছবে না। পুনরায় চেষ্টা করুন।
+- QR ব্যবস্থা প্যানেলে যুক্ত না হওয়া পর্যন্ত হাতে URL ও টোকেন বসান অপশন ব্যবহার করুন।
+- Battery > Unrestricted এবং প্রয়োজন হলে Autostart চালু রাখুন।
+
+প্যানেলের ভবিষ্যৎ QR ফরম্যাট:
+{"url":"https://আপনার-প্যানেলের-ঠিকানা","token":"ডিভাইসের-আসল-টোকেন"}
+সাবফোল্ডারে প্যানেল থাকলে url-এ সাবফোল্ডার রাখুন। QR শুধু admin-এর জন্য দেখাবেন।
+QR-এ গোপন ডিভাইস টোকেন থাকে—স্ক্রিনশট প্রকাশ করবেন না, অনলাইন QR-generator-এ দেবেন না।
+অ্যাপ স্ক্যানের ছবি সংরক্ষণ করে না। স্ক্যানের জন্য ZXing Embedded 4.3.0 ব্যবহার করে।
+QR স্ক্যানে HTTPS বাধ্যতামূলক। অন্য QR বা OTP-র QR স্ক্যান করবেন না।
+
+যাচাই:
+- PairingConfigTest.java-তে URL/token validation-এর ছোট পরীক্ষা রয়েছে।
+- ফিল্টারটি SMS বাছাই করে; SMS sender/লেখা নিজে থেকে ব্যাংকের অফিসিয়াল verification নয়।
+- বাস্তব ফোনের ক্যামেরা, permission ও end-to-end সংযোগ পরীক্ষা আপনার ফোনে করতে হবে।
+- ব্যাংকের সব SMS format ইতোমধ্যে সমর্থিত—এমন নিশ্চয়তা দেওয়া হচ্ছে না।

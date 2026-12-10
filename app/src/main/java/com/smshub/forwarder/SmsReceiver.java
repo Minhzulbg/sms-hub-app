@@ -13,7 +13,7 @@ import java.util.Map;
 public class SmsReceiver extends BroadcastReceiver {
     private static final String TAG = "SmsHubReceiver";
 
-    // ১. অনুমোদিত প্রেরক তালিকা (MFS ও বাংলাদেশের ব্যাংকসমূহ)
+    // Whitelist senders (MFS, Wallets, and Bangladesh Commercial Banks)
     private static final String[] WHITELIST_SENDERS = new String[]{
         "bkash", "16216", "nagad", "16167", "rocket", "16222", "upay",
         "cellfin", "ipay", "tap", "tallypay", "dgepay", "vf-cash", "pathaopay",
@@ -22,13 +22,13 @@ public class SmsReceiver extends BroadcastReceiver {
         "southeast", "standard chartered", "scb", "mtb", "midland", "trust bank"
     };
 
-    // ২. গোপনীয় ও সিকিউরিটি শব্দ (এগুলো থাকলে কোনো অবস্থাতেই সার্ভারে যাবে না)
+    // Sensitive security keywords to NEVER forward
     private static final String[] SECURITY_DROP_WORDS = new String[]{
         "otp", "verification code", "security code", "password", "secret code",
         "do not share", "dont share", "don't share", "login code", "auth code"
     };
 
-    // ৩. টাকা রিসিভ / ক্রেডিট হওয়ার নির্দেশক শব্দ
+    // Keywords indicating money came in
     private static final String[] MONEY_IN_WORDS = new String[]{
         "received", "cash in", "credited", "deposited", "deposit", "money received",
         "paid you", "credit", "transfer received", "add money"
@@ -43,7 +43,7 @@ public class SmsReceiver extends BroadcastReceiver {
         SmsMessage[] parts = Telephony.Sms.Intents.getMessagesFromIntent(intent);
         if (parts == null || parts.length == 0) return;
 
-        // মাল্টিপার্ট মেসেজ একত্রিত করা
+        // Join multi-part SMS per sender
         Map<String, StringBuilder> bySender = new LinkedHashMap<>();
         for (SmsMessage m : parts) {
             if (m == null) continue;
@@ -59,16 +59,16 @@ public class SmsReceiver extends BroadcastReceiver {
             }
         }
 
-        // শুধুমাত্র ভ্যালিড পেমেন্ট ও ব্যাংক ক্রেডিট মেসেজ সার্ভারে পাঠানো
+        // Filter and enqueue only valid payment/credit SMS
         for (Map.Entry<String, StringBuilder> entry : bySender.entrySet()) {
             String sender = entry.getKey();
             String fullBody = entry.getValue().toString().trim();
 
             if (isValidPaymentSms(sender, fullBody)) {
-                Log.d(TAG, "Forwarding payment SMS from " + sender);
+                Log.d(TAG, "Forwarding valid payment SMS from " + sender);
                 SendWorker.enqueue(context, sender, fullBody);
             } else {
-                Log.d(TAG, "Filtered out SMS from " + sender);
+                Log.d(TAG, "Dropped irrelevant/security SMS from " + sender);
             }
         }
     }
@@ -81,7 +81,7 @@ public class SmsReceiver extends BroadcastReceiver {
         String senderLower = sender.toLowerCase(Locale.ROOT);
         String bodyLower = body.toLowerCase(Locale.ROOT);
 
-        // ১. প্রেরক অনুমোদিত কি না যাচাই (বাংলালিংক অফার, জিপি বা ব্যক্তিগত নম্বর ফোনেই বাতিল)
+        // 1. Check Sender Whitelist
         boolean senderAllowed = false;
         for (String allowed : WHITELIST_SENDERS) {
             if (senderLower.contains(allowed)) {
@@ -90,17 +90,17 @@ public class SmsReceiver extends BroadcastReceiver {
             }
         }
         if (!senderAllowed) {
-            return false;
+            return false; // Skip SIM offers, promotional SMS, personal SMS
         }
 
-        // ২. কোনো প্রকার OTP বা গোপন কোড থাকলে সাথে সাথে বাতিল
+        // 2. Reject OTP / Login codes / Passwords (CRITICAL SECURITY)
         for (String dropWord : SECURITY_DROP_WORDS) {
             if (bodyLower.contains(dropWord)) {
-                return false;
+                return false; // Drop immediately
             }
         }
 
-        // ৩. টাকা রিসিভ বা একাউন্টে ক্রেডিট হওয়ার শব্দ আছে কি না যাচাই
+        // 3. Must contain money received / deposit / credited keyword
         boolean hasMoneyKeyword = false;
         for (String moneyWord : MONEY_IN_WORDS) {
             if (bodyLower.contains(moneyWord)) {
@@ -109,7 +109,7 @@ public class SmsReceiver extends BroadcastReceiver {
             }
         }
         if (!hasMoneyKeyword) {
-            return false;
+            return false; // Skip balance inquiries, generic bank notices, outgoing payments
         }
 
         return true;
