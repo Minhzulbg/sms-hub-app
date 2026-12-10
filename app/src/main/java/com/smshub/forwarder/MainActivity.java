@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
         // --- 1. HEADER ---
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setPadding(dp(20), dp(36), dp(20), dp(20));
+        header.setPadding(dp(20), dp(24), dp(20), dp(20));
         header.setGravity(Gravity.CENTER_VERTICAL);
 
         GradientDrawable headerBg = new GradientDrawable(
@@ -313,7 +313,7 @@ public class MainActivity extends Activity {
         scanner.setPrompt("প্যানেলের ডিভাইস QR কোড স্ক্যান করুন");
         scanner.setBeepEnabled(false);
         scanner.setBarcodeImageEnabled(false);
-        scanner.setOrientationLocked(false);
+        scanner.setOrientationLocked(true);
         try {
             scanner.initiateScan();
         } catch (Exception e) {
