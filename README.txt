@@ -1,10 +1,12 @@
-SMS Hub Android — v4 QR Pairing (version 1.3)
+SMS Hub Android — v6 App Icon (version 1.5)
 
 এটি অ্যান্ড্রয়েড অ্যাপের সোর্স; প্রস্তুত APK নয়। প্যানেল এই প্যাকেজে পরিবর্তন করা হয়নি।
 আগের UI, SMS ফিল্টার এবং অফলাইন WorkManager queue রাখা হয়েছে।
 
 আগের GitHub প্রজেক্ট আপডেট:
-১. ZIP extract করুন। আগের রিপোজিটরির একই জায়গায় নিচের ৫টি ফাইল বসান:
+১. ZIP extract করুন। ভেতরের app ফোল্ডার ও বাকি ফাইলগুলো GitHub-এর মূল Upload files পেজে একসাথে টেনে ছেড়ে দিন।
+   app/src/main/res-এর সব নতুন আইকন ফাইলসহ আপলোড করুন। শুধু Java ফাইল বদলালে আইকন বদলাবে না।
+   আগের রিপোজিটরির একই জায়গায় নিচের ফাইলগুলো থাকবে:
    app/build.gradle
    app/src/main/AndroidManifest.xml
    app/src/main/java/com/smshub/forwarder/MainActivity.java
@@ -37,3 +39,5 @@ QR স্ক্যানে HTTPS বাধ্যতামূলক। অন্
 - ফিল্টারটি SMS বাছাই করে; SMS sender/লেখা নিজে থেকে ব্যাংকের অফিসিয়াল verification নয়।
 - বাস্তব ফোনের ক্যামেরা, permission ও end-to-end সংযোগ পরীক্ষা আপনার ফোনে করতে হবে।
 - ব্যাংকের সব SMS format ইতোমধ্যে সমর্থিত—এমন নিশ্চয়তা দেওয়া হচ্ছে না।
+
+শুধু অ্যাপের আইকন ও সংস্করণ নম্বর বদলেছে। v5-এর সাদা বার বাদ ও সোজা QR ক্যামেরার সেটিং রাখা আছে।
